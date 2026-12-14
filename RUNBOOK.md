@@ -1,6 +1,6 @@
 # ダイスと牌：週次自動制作の手順書
 
-毎週土曜に、翌週（月〜日）の麻雀クイズShorts 7本を作り、Metricoolに17:30で予約する。
+毎週土曜に、まだ予約のない直近の週（月〜日）の麻雀クイズShorts 7本を作り、Metricoolに17:30で予約する。
 この手順は前回の作業内容を知らない新しいセッションでも、そのまま実行できるように書いてある。
 
 ## 固定情報
@@ -20,19 +20,21 @@
    pip install --break-system-packages mahjong
    cd /home/claude/dicehai-videos/remotion && npm ci
    ```
-3. 翌週分を作る（問題生成 → 答えの再計算チェック → 書き出し → 音量調整）。最後に `START=YYYY-MM-DD` が出る
+3. 作る週を決める: 次の月曜（日本時間）から始まる週について、Metricool の `getScheduledPosts`
+   （blogId 8530594、その週の月曜0:00〜日曜23:59、Asia/Tokyo）を見る。
+   - 7日とも17:30の投稿があれば、その次の週（月曜を+7日）で同じ確認をする。空きのある最初の週を作る週にする。
+   - 一部の日だけ埋まっている場合は、その週を作り、手順6で埋まっている日を飛ばす。
+4. その週を作る（問題生成 → 答えの再計算チェック → 書き出し → 音量調整）
    ```
-   cd /home/claude/dicehai-videos && python3 pipeline/make_week.py --start auto
+   cd /home/claude/dicehai-videos && python3 pipeline/make_week.py --start <その週の月曜 YYYY-MM-DD>
    ```
-   どこかで例外が出たら、そこで止めて内容を報告する（チェックに通らない動画は予約しない）。
-4. 予約の重複を確認する: Metricool の `getScheduledPosts`（blogId 8530594、その週の月曜0:00〜日曜23:59、Asia/Tokyo）。
-   すでに17:30の投稿がある日は、その日を飛ばす。
+   最後に `START=YYYY-MM-DD` が出る。どこかで例外が出たら、そこで止めて内容を報告する（チェックに通らない動画は予約しない）。
 5. 動画を公開URLに置く
    ```
    bash pipeline/publish_media.sh build/<START>
    ```
    出力された `https://raw.githubusercontent.com/.../media/<日付>.mp4` を使う。
-6. `build/<START>/manifest.json` の各行について、Metricool `createScheduledPost` で予約する:
+6. `build/<START>/manifest.json` の各行（手順3で埋まっていた日は除く）について、Metricool `createScheduledPost` で予約する:
    - `date`: `<date>T17:30:00+09:00`
    - `info`:
      ```json
