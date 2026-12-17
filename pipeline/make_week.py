@@ -18,6 +18,12 @@ HIST = os.path.join(ROOT, "pipeline", "history.json")
 REMOTION = os.path.join(ROOT, "remotion")
 
 # Strong formats on weekdays, the weakest (nanikiru) on Saturday — weekend audience is about half.
+# Posting time: M.LEAGUE match days (Mon/Tue/Thu/Fri) 18:30 = before the 19:00 broadcast; other days 17:30.
+# Hypothesis being tested from 2026-12-21. Never earlier than 17:00 (Metricool YouTube quota resets at 17:00 JST).
+MATCH_DAY_TIME, OTHER_DAY_TIME = "18:30", "17:30"
+def post_time(day):
+    return MATCH_DAY_TIME if day.weekday() in (0, 1, 3, 4) else OTHER_DAY_TIME
+
 SLOTS = ["score", "machi", "score", "machi", "score", "nanikiru", "machi"]  # Mon..Sun
 
 DESC = {
@@ -94,7 +100,7 @@ def main():
         json.dump(p, open(os.path.join(out, "props", name + ".json"), "w"), ensure_ascii=False)
         suit = mjlib.SUIT_SHORT.get(p["hand"][0][1], "")
         manifest.append(dict(
-            date=day.isoformat(), time="17:30", kind=kind,
+            date=day.isoformat(), time=post_time(day), kind=kind,
             title=f"{p['hook']}{p['sub']}【麻雀クイズ】",
             description=DESC[kind], firstComment=FIRST[kind].replace("{suit}", suit),
             video=f"{day.isoformat()}.mp4", answer=p["answerMain"]))
