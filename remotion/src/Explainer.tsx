@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  AbsoluteFill, Audio, Composition, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig,
+  AbsoluteFill, Audio, Img, Composition, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig,
   CalculateMetadataFunction,
 } from "remotion";
 import { Tile } from "./Tile";
@@ -16,14 +16,14 @@ const FONT = '"Noto Sans CJK JP", sans-serif';
 type Line = { who: "M" | "Z"; sub: string; audio: string; dur: number; reveal?: number; hl?: number | string; hlCell?: [number, number]; countdown?: boolean };
 type HandSpec = { groups: string[][]; melds?: string[][]; win?: string; chips?: string[] };
 type Scene = {
-  type: "hand" | "title" | "table" | "steps" | "calc"; title: string; sub?: string; hand?: HandSpec;
+  type: "hand" | "title" | "table" | "steps" | "calc" | "opening" | "ending"; minSec?: number; title: string; sub?: string; hand?: HandSpec;
   header?: string[]; rows?: string[][]; items?: string[]; hlRows?: (number | string | null)[]; countdown?: boolean; lines: Line[];
 };
 type Script = { scenes: Scene[] };
 export type ExplainerProps = { dir: string; script?: Script };
 
 const lineFrames = (l: Line) => Math.ceil(l.dur * FPS) + GAP + (l.countdown ? COUNT : 0);
-const sceneFrames = (s: Scene) => LEAD + s.lines.reduce((a, l) => a + lineFrames(l), 0) + TAIL;
+const sceneFrames = (s: Scene) => Math.max(LEAD + s.lines.reduce((a, l) => a + lineFrames(l), 0) + TAIL, Math.round((s.minSec ?? 0) * FPS));
 
 const WHO = {
   M: { name: "めたん", color: "#e0578b" },
@@ -46,7 +46,7 @@ const HandView: React.FC<{ hand: HandSpec; w: number; hl?: number | string }> = 
   const pulse = 0.55 + 0.45 * Math.sin(frame / 6);
   const group = (g: string[], key: string, on: boolean) => (
     <div key={key} style={{ display: "flex", transform: on ? "translateY(-14px)" : undefined }}>
-      {g.map((t, i) => <Tile key={i} id={t} width={w} glow={on ? pulse : 0} />)}
+      {g.map((t, i) => <Tile key={i} id={t} width={w} glow={on ? pulse : 0} label />)}
     </div>
   );
   return (
@@ -61,7 +61,7 @@ const HandView: React.FC<{ hand: HandSpec; w: number; hl?: number | string }> = 
       {hand.win ? (
         <div style={{ marginLeft: w * 0.5, display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: w * 0.34, color: "#ffd75e" }}>あがり牌</div>
-          <Tile id={hand.win} width={w} />
+          <Tile id={hand.win} width={w} label />
         </div>
       ) : null}
     </div>
@@ -117,6 +117,40 @@ const SceneView: React.FC<{ scene: Scene; dir: string }> = ({ scene, dir }) => {
         <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 120, color: "#fff", textShadow: "0 6px 0 #000" }}>{scene.title}</div>
         {scene.sub ? <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 52, color: "#ffd75e", maxWidth: 1600, textAlign: "center" }}>{scene.sub}</div> : null}
       </AbsoluteFill>
+    );
+  } else if (scene.type === "opening") {
+    const { fps } = { fps: FPS };
+    const a = spring({ frame, fps, config: { damping: 12 } });
+    const b = spring({ frame: frame - 10, fps, config: { damping: 16 } });
+    body = (
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", flexDirection: "column", gap: 26, paddingBottom: 150 }}>
+        <Sequence durationInFrames={60}><Audio src={staticFile("ding.wav")} volume={0.5} /></Sequence>
+        <div style={{ display: "flex", alignItems: "center", gap: 40, transform: `scale(${0.6 + 0.4 * a})`, opacity: a }}>
+          <Img src={staticFile("channel_icon.png")} style={{ width: 210, height: 210, borderRadius: 110, border: "6px solid #f2c230" }} />
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 130, color: "#fff", textShadow: "0 6px 0 #000" }}>ダイスと牌</div>
+        </div>
+        <div style={{ opacity: b, transform: `translateY(${(1 - b) * 30}px)`, display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 70, color: "#07241a", background: "#f2c230", padding: "6px 40px", borderRadius: 14 }}>{scene.title}</div>
+          {scene.sub ? <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 60, color: "#fff" }}>{scene.sub}</div> : null}
+        </div>
+      </AbsoluteFill>
+    );
+  } else if (scene.type === "ending") {
+    body = (
+      <>
+        <div style={{ position: "absolute", top: 60, left: 0, right: 0, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: 60, color: "#fff" }}>
+          ご視聴ありがとうございました
+        </div>
+        {/* YouTubeの終了画面要素（動画・登録ボタン）を置く場所 */}
+        <div style={{ position: "absolute", left: 150, top: 230, width: 880, height: 495, borderRadius: 20, border: "4px dashed rgba(255,255,255,0.35)",
+          display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: 24, boxSizing: "border-box" }}>
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 40, color: "#ffd75e" }}>{scene.title}</div>
+        </div>
+        <div style={{ position: "absolute", left: 1180, top: 300, width: 590, display: "flex", flexDirection: "column", alignItems: "center", gap: 30 }}>
+          <Img src={staticFile("channel_icon.png")} style={{ width: 300, height: 300, borderRadius: 160, border: "6px solid #f2c230" }} />
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 46, color: "#fff", textAlign: "center" }}>チャンネル登録<br />よろしくお願いします</div>
+        </div>
+      </>
     );
   } else if (scene.type === "hand") {
     const cdIdx = scene.lines.findIndex((l) => l.countdown);
@@ -181,9 +215,9 @@ const SceneView: React.FC<{ scene: Scene; dir: string }> = ({ scene, dir }) => {
       <>
         <Title text={scene.title} />
         <div style={{ position: "absolute", top: 170, left: 0, right: 0 }}>
-          <HandView hand={{ ...scene.hand!, chips: undefined }} w={66} hl={cur.hl} />
+          <HandView hand={{ ...scene.hand!, chips: undefined }} w={64} hl={cur.hl} />
         </div>
-        <div style={{ position: "absolute", top: 360, left: 360, right: 360, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ position: "absolute", top: 382, left: 360, right: 360, display: "flex", flexDirection: "column", gap: 8 }}>
           {rows.map((row, i) => {
             const last = i === rows.length - 1;
             return (
