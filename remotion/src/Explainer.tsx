@@ -176,11 +176,11 @@ const SceneView: React.FC<{ scene: Scene; dir: string }> = ({ scene, dir }) => {
     body = (
       <>
         <Title text={scene.title} />
-        <div style={{ position: "absolute", top: 210, left: 220, right: 220, display: "flex", flexDirection: "column", gap: 26 }}>
+        <div style={{ position: "absolute", top: 210, left: 220, right: 220, display: "flex", flexDirection: "column", gap: scene.items!.length > 4 ? 18 : 26 }}>
           {scene.items!.map((it, i) => (
             <Appear key={i} on={i < reveal} since={firstSeen[i] ?? 0}>
               <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: scene.items!.length > 4 ? 56 : 62, color: "#fff",
-                background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: "14px 34px", borderLeft: "10px solid #5cb84a" }}>{it}</div>
+                background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: scene.items!.length > 4 ? "8px 34px" : "14px 34px", borderLeft: "10px solid #5cb84a" }}>{it}</div>
             </Appear>
           ))}
         </div>
