@@ -18,6 +18,10 @@ API = "https://www.googleapis.com"
 
 def creds():
     cid, sec, rt = (os.environ.get(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"))
+    f = os.environ.get("YT_CREDENTIALS_FILE", "/home/claude/dicehai-secrets/youtube/credentials.json")
+    if not (cid and sec and rt) and Path(f).exists():
+        c = json.loads(Path(f).read_text())
+        cid, sec, rt = c["client_id"], c["client_secret"], c["refresh_token"]
     if not (cid and sec and rt):
         home = Path.home() / ".secrets"
         c = json.loads((home / "yt_client.json").read_text())
@@ -69,6 +73,28 @@ def check(tok, vid):
     return items[0]["status"] if items else None
 
 
+def scheduled(tok, n=50):
+    """チャンネルの最近のアップロードから、公開予約中/公開済みの日付(JST)とタイトルを返す。"""
+    from datetime import datetime, timedelta, timezone
+    _, out = call("GET", f"{API}/youtube/v3/channels?part=contentDetails&mine=true", tok)
+    up = json.loads(out)["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    _, out = call("GET", f"{API}/youtube/v3/playlistItems?part=contentDetails&maxResults={n}&playlistId={up}", tok)
+    ids = [i["contentDetails"]["videoId"] for i in json.loads(out).get("items", [])]
+    if not ids:
+        return []
+    _, out = call("GET", f"{API}/youtube/v3/videos?part=snippet,status&id={','.join(ids)}", tok)
+    jst = timezone(timedelta(hours=9)); rows = []
+    for v in json.loads(out).get("items", []):
+        st, sn = v["status"], v["snippet"]
+        when = st.get("publishAt") if st.get("privacyStatus") == "private" else sn.get("publishedAt")
+        if not when:
+            continue
+        t = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(jst)
+        rows.append(dict(id=v["id"], date=t.strftime("%Y-%m-%d"), time=t.strftime("%H:%M"), title=sn["title"],
+                         state="scheduled" if st.get("publishAt") and st.get("privacyStatus") == "private" else st.get("privacyStatus")))
+    return sorted(rows, key=lambda r: (r["date"], r["time"]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file"); ap.add_argument("--title"); ap.add_argument("--desc", default="")
@@ -76,15 +102,27 @@ def main():
     ap.add_argument("--category", default="20")  # 20=Gaming, 27=Education
     ap.add_argument("--manifest"); ap.add_argument("--videos-dir")
     ap.add_argument("--log", default="")
+    ap.add_argument("--skip-dates", default="", help="manifestモードで飛ばす日付（カンマ区切り）")
+    ap.add_argument("--list", action="store_true", help="予約中・公開済みの動画を一覧表示")
     a = ap.parse_args()
     tok = access_token()
+    if a.list:
+        for r in scheduled(tok):
+            print(json.dumps(r, ensure_ascii=False))
+        return
+    skip = set(d for d in a.skip_dates.split(",") if d)
     jobs = []
     if a.manifest:
         m = json.loads(Path(a.manifest).read_text())
         rows = m if isinstance(m, list) else m.get("items", m.get("videos", []))
         for r in rows:
-            jobs.append(dict(file=str(Path(a.videos_dir) / f"{r['date']}.mp4"), title=r["title"],
-                             desc=r.get("text", r.get("desc", "")), publish_at=f"{r['date']}T{r['time']}:00+09:00",
+            if r["date"] in skip:
+                continue
+            vf = Path(a.videos_dir) / f"{r['date']}.mp4"
+            if not vf.exists() and r.get("video"):
+                vf = Path(a.manifest).parent / r["video"]
+            jobs.append(dict(file=str(vf), title=r["title"],
+                             desc=r.get("description", r.get("text", "")), publish_at=f"{r['date']}T{r['time']}:00+09:00",
                              tags=[], category="20", key=r["date"]))
     else:
         jobs.append(dict(file=a.file, title=a.title, desc=a.desc, publish_at=a.publish_at,
