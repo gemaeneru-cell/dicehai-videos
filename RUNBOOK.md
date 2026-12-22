@@ -22,6 +22,11 @@
    pip install --break-system-packages mahjong
    cd /home/claude/dicehai-videos/remotion && npm ci
    ```
+2.5 データを記録する（毎週ためて、伸び方の比較に使う）
+   ```
+   cd /home/claude/dicehai-videos && python3 pipeline/collect_stats.py
+   ```
+   `pipeline/stats/snapshots.csv` と `pipeline/stats/latest.md` が更新される。手順9で一緒にpushし、手順10の報告に要点（種類別の中央値、上位の動画）を入れる。
 3. 作る週を決める: `python3 pipeline/yt_upload.py --list` でYouTubeの予約・公開済みの一覧（日付はJST）を出し、
    さらに Metricool の `getScheduledPosts`（blogId 8530594、Asia/Tokyo）で、providers に youtube を含む投稿の日付も「YouTube予約済み」とみなす。
    - 次の月曜（日本時間）から始まる週の7日すべてに【麻雀クイズ】の予約があれば、その次の週を確認する。空きのある最初の週を作る週にする。
@@ -57,7 +62,7 @@
    `getScheduledPosts` でTikTokの予約が入っていることを確かめる。
 9. 出題履歴を保存する
    ```
-   cd /home/claude/dicehai-videos && git add pipeline/history.json && git commit -m "Record problems used for week of <START>" && git push origin pipeline
+   cd /home/claude/dicehai-videos && git add pipeline/history.json pipeline/stats && git commit -m "Record problems and stats for week of <START>" && git push origin pipeline
    ```
 10. 結果を報告する: 日付・種類・タイトル・正解・YouTube動画ID・TikTok予約の有無の表と、失敗や飛ばした日があればその理由。
 
